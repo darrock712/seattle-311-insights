@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 QUERIES = ROOT / "sql" / "queries"
+SITE_URL = "https://darrock712.github.io/seattle-311-insights/"
 WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
 
@@ -117,6 +118,13 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seattle 311 Insights</title>
 <meta name="description" content="What Seattle residents report to the city: {s['total_requests']:,} Find It, Fix It requests analyzed with SQL.">
+<meta property="og:title" content="Seattle 311 Insights">
+<meta property="og:description" content="A year of Seattle service requests ({s['total_requests']:,}), analyzed in SQL and refreshed weekly.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{SITE_URL}">
+<meta property="og:image" content="{SITE_URL}og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6f8b'/%3E%3Crect x='7' y='17' width='4' height='8' fill='white'/%3E%3Crect x='14' y='11' width='4' height='14' fill='white'/%3E%3Crect x='21' y='6' width='4' height='19' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -181,4 +189,5 @@ def write_site(db_path: Path, site_dir: Path) -> Path:
     (site_dir / "index.html").write_text(render(results), encoding="utf-8")
     (site_dir / "data.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
     (site_dir / "style.css").write_text((ROOT / "pipeline" / "style.css").read_text(encoding="utf-8"), encoding="utf-8")
+    (site_dir / "og.png").write_bytes((ROOT / "pipeline" / "og.png").read_bytes())
     return site_dir / "index.html"

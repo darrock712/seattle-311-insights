@@ -112,6 +112,8 @@ def test_write_site(db, tmp_path):
     page = report.write_site(db, tmp_path / "site")
     assert page.exists()
     assert (tmp_path / "site" / "style.css").exists()
+    assert (tmp_path / "site" / "og.png").stat().st_size > 1000
+    assert 'og:image" content="https://darrock712.github.io/seattle-311-insights/og.png"' in page.read_text()
     assert (tmp_path / "site" / "data.json").read_text().startswith("{")
 
 
