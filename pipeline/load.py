@@ -61,6 +61,7 @@ def load(csv_path: Path, db_path: Path) -> tuple[int, int]:
         con.executemany("INSERT OR IGNORE INTO requests VALUES (?,?,?,?,?,?,?,?,?)", batch)
         loaded = con.total_changes - before
         skipped += len(batch) - loaded
+    con.execute("INSERT INTO load_stats VALUES (?, ?)", (loaded, skipped))
     con.commit()
     con.close()
     return loaded, skipped

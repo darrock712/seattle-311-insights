@@ -110,6 +110,13 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
     busiest_text = f"{WEEKDAYS[busiest['weekday']]} around {busiest['hour']:02d}:00" if busiest else "n/a"
     app_share = next((c["pct_of_all"] for c in results["channels"] if c["channel"].startswith("Find It")), None)
     districts = [dict(r, district=f"District {r['district']}") for r in results["districts"]]
+    q = results["data_quality"][0]
+    quality = [
+        {"field": "Council district", "pct": q["pct_no_district"] or 0},
+        {"field": "ZIP code", "pct": q["pct_no_zipcode"] or 0},
+        {"field": "Neighborhood", "pct": q["pct_no_neighborhood"] or 0},
+        {"field": "Channel", "pct": q["pct_no_channel"] or 0},
+    ]
 
     return f"""<!doctype html>
 <html lang="en">
@@ -170,6 +177,12 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 <section>
   <h2>How people report</h2>
   {table(results['channels'], [('channel', 'Channel'), ('requests', 'Requests'), ('pct_of_all', '% of all')])}
+</section>
+
+<section>
+  <h2>Data quality</h2>
+  <p>{q['rows_skipped'] or 0:,} raw rows were skipped while loading (no id, no type, a bad timestamp, or a duplicate id). Of the {q['rows_loaded']:,} rows kept:</p>
+  {table(quality, [('field', 'Field'), ('pct', '% missing')])}
 </section>
 
 <footer>

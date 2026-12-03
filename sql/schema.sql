@@ -25,3 +25,9 @@ SELECT
         ELSE 'closed'
     END AS status_group
 FROM requests AS r;
+
+-- One row written by the loader: how many raw rows were kept or skipped.
+CREATE TABLE IF NOT EXISTS load_stats (
+    loaded  INTEGER NOT NULL,
+    skipped INTEGER NOT NULL
+);

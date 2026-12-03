@@ -97,6 +97,15 @@ def test_weekday_hour(results):
     assert cells[(1, 9)] == 2  # two Monday 09:xx requests on 2026-01-05
 
 
+def test_data_quality(results):
+    q = results["data_quality"][0]
+    assert q["rows_skipped"] == 4 and q["rows_loaded"] == 10
+    assert q["pct_no_district"] == 20.0   # row 8 (blank) and row 12 (district 9)
+    assert q["pct_no_zipcode"] == 20.0    # row 8 (blank) and row 12 (4 digits)
+    assert q["pct_no_neighborhood"] == 10.0
+    assert q["pct_no_channel"] == 0.0
+
+
 # --- report ---------------------------------------------------------------------
 
 def test_render_contains_numbers_and_escapes(results):
@@ -106,6 +115,7 @@ def test_render_contains_numbers_and_escapes(results):
     assert "&lt;script&gt;" in page
     assert "30.0%" in page and "60.0%" in page
     assert "Generated 2026-03-04" in page
+    assert "Data quality" in page and "4 raw rows were skipped" in page
 
 
 def test_write_site(db, tmp_path):
