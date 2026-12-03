@@ -1,0 +1,15 @@
+servicerequestnumber,webintakeservicerequests,departmentname,createddate,methodreceivedname,servicerequeststatusname,zipcode,councildistrict,community_reporting_area
+26-00000001,Graffiti,SPU-Seattle Public Utilities,2026-01-05T09:15:00.000,Find It Fix It Apps,Closed,98105,4,WALLINGFORD
+26-00000002,Graffiti,SPU-Seattle Public Utilities,2026-01-05T09:40:00.000,Find It Fix It Apps,Open,98105,4,WALLINGFORD
+26-00000003,Graffiti,SPU-Seattle Public Utilities,2026-01-12T14:00:00.000,Phone,Reported,98122,3,CAPITOL HILL
+26-00000004,Abandoned Vehicle/72hr Parking Ordinance,SPD-Seattle Police Department,2026-01-20T22:05:00.000,Find It Fix It Apps,Closed,98122,3,CAPITOL HILL
+26-00000005,Abandoned Vehicle/72hr Parking Ordinance,SPD-Seattle Police Department,2026-02-02T08:00:00.000,Citizen Web Intake App,Transferred to Other Dept,98122,3,CAPITOL HILL
+26-00000006,Pothole,SDOT-Seattle Department of Transportation,2026-02-03T08:30:00.000,E-Mail,New,98118,2,COLUMBIA CITY
+26-00000007,Pothole,SDOT-Seattle Department of Transportation,2026-02-10T09:15:00.000,Find It Fix It Apps,Duplicate (Closed),98118-1234,2,COLUMBIA CITY
+26-00000008,Illegal Dumping / Needles,SPU-Seattle Public Utilities,2026-02-15T11:00:00.000,Find It Fix It Apps,Closed,,,
+26-00000009,Graffiti,SPU-Seattle Public Utilities,2026-03-01T09:05:00.000,Find It Fix It Apps,Closed,98103,6,FREMONT
+26-00000009,Graffiti,SPU-Seattle Public Utilities,2026-03-01T09:05:00.000,Find It Fix It Apps,Closed,98103,6,FREMONT
+,Graffiti,SPU-Seattle Public Utilities,2026-03-02T10:00:00.000,Phone,Closed,98103,6,FREMONT
+26-00000010,,SPU-Seattle Public Utilities,2026-03-02T10:00:00.000,Phone,Closed,98103,6,FREMONT
+26-00000011,Pothole,SDOT-Seattle Department of Transportation,bad-date,Phone,Closed,98103,6,FREMONT
+26-00000012,Pothole,SDOT-Seattle Department of Transportation,2026-03-03T10:00:00.000,Phone,Closed,9810,9,FREMONT
