@@ -191,7 +191,9 @@ def test_write_site(db, tmp_path):
     assert page.exists()
     assert (tmp_path / "site" / "style.css").exists()
     assert (tmp_path / "site" / "explore.js").exists()
-    assert 'id="cube"' in page.read_text() and 'src="explore.js"' in page.read_text()
+    v = report.asset_version()
+    assert 'id="cube"' in page.read_text() and f'src="explore.js?v={v}"' in page.read_text()
+    assert f'href="style.css?v={v}"' in page.read_text()  # new CSS is never served stale with a new page
     assert (tmp_path / "site" / "og.png").stat().st_size > 1000
     assert 'og:image" content="https://darrock712.github.io/seattle-311-insights/og.png"' in page.read_text()
     assert (tmp_path / "site" / "data.json").read_text().startswith("{")

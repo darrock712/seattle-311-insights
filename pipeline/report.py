@@ -1,6 +1,7 @@
 """Run the SQL files against the database and write a static HTML report."""
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import sqlite3
@@ -52,12 +53,18 @@ def bar_chart(rows: list[dict], label: str, value: str, highlight: str | None = 
     return f'<ul class="bars" aria-label="{esc(label)} by {esc(value)}">{"".join(items)}</ul>'
 
 
+def asset_version() -> str:
+    """Short hash of the CSS and JS, added to their URLs so browsers never mix a new page with an old cached file."""
+    data = b"".join((ROOT / "pipeline" / n).read_bytes() for n in ("style.css", "explore.js"))
+    return hashlib.sha256(data).hexdigest()[:8]
+
+
 def ring(pct: float, caption: str) -> str:
     """Progress ring (donut) showing one percentage."""
     r, c = 52, 2 * 3.14159 * 52
-    return (f'<svg class="ring" viewBox="0 0 140 140" role="img" aria-label="{pct}% {esc(caption)}">'
-            f'<circle cx="70" cy="70" r="{r}" class="ring-track"/>'
-            f'<circle cx="70" cy="70" r="{r}" class="ring-fill" stroke-dasharray="{c * pct / 100:.1f} {c:.1f}" transform="rotate(-90 70 70)"/>'
+    return (f'<svg class="ring" width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="{pct}% {esc(caption)}">'
+            f'<circle cx="70" cy="70" r="{r}" class="ring-track" fill="none" stroke="#f3efe9" stroke-width="14"/>'
+            f'<circle cx="70" cy="70" r="{r}" class="ring-fill" fill="none" stroke="#f2b234" stroke-width="14" stroke-linecap="round" stroke-dasharray="{c * pct / 100:.1f} {c:.1f}" transform="rotate(-90 70 70)"/>'
             f'<text x="70" y="70" text-anchor="middle" class="ring-num">{pct}%</text>'
             f'<text x="70" y="90" text-anchor="middle" class="ring-cap">{esc(caption)}</text></svg>')
 
@@ -221,7 +228,7 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 <meta property="og:image" content="{SITE_URL}og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6f8b'/%3E%3Crect x='7' y='17' width='4' height='8' fill='white'/%3E%3Crect x='14' y='11' width='4' height='14' fill='white'/%3E%3Crect x='21' y='6' width='4' height='19' fill='white'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v={asset_version()}">
 </head>
 <body>
 <div class="app">
@@ -361,7 +368,7 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 </footer>
 </main>
 </div>
-<script src="explore.js" defer></script>
+<script src="explore.js?v={asset_version()}" defer></script>
 </body>
 </html>
 """
