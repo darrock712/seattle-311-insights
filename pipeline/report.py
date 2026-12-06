@@ -16,7 +16,6 @@ REPO = "https://github.com/darrock712/seattle-311-insights"
 def sql_link(query: str) -> str:
     """Small link from a chart heading to the SQL file that produced it."""
     return f'<a class="sql" href="{REPO}/blob/main/sql/queries/{query}.sql">SQL</a>'
-FOCUS_CLASS = ' class="focus"'
 WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
 
@@ -37,41 +36,48 @@ def esc(value: object) -> str:
     return html.escape(str(value))
 
 
-def bar_chart(rows: list[dict], label: str, value: str, width: int = 640, highlight: str | None = None) -> str:
-    """Horizontal bar chart as inline SVG. Rows where row[highlight] is truthy get the accent colour."""
+def bar_chart(rows: list[dict], label: str, value: str, highlight: str | None = None) -> str:
+    """Rounded progress-style bars in HTML. Rows where row[highlight] is truthy get the accent colour."""
     if not rows:
         return "<p>No data.</p>"
     top = max(r[value] for r in rows) or 1
-    bar_h, gap, label_w = 22, 8, 270
-    height = len(rows) * (bar_h + gap)
-    parts = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="{esc(label)} by {esc(value)}">']
-    for i, r in enumerate(rows):
-        y = i * (bar_h + gap)
-        w = max(2, (width - label_w - 70) * r[value] / top)
-        parts.append(
-            f'<text x="{label_w - 8}" y="{y + 15}" text-anchor="end">{esc(r[label])}</text>'
-            f'<rect{FOCUS_CLASS if highlight and r.get(highlight) else ""} x="{label_w}" y="{y}" width="{w:.1f}" height="{bar_h}" rx="3"><title>{esc(r[label])}: {r[value]:,}</title></rect>'
-            f'<text x="{label_w + w + 6:.1f}" y="{y + 15}">{r[value]:,}</text>'
+    items = []
+    for r in rows:
+        cls = "bar focus" if highlight and r.get(highlight) else "bar"
+        items.append(
+            f'<li class="{cls}" title="{esc(r[label])}: {r[value]:,}"><span class="bl">{esc(r[label])}</span>'
+            f'<span class="track"><span class="fill" style="width:{max(1.5, 100 * r[value] / top):.1f}%"></span></span>'
+            f'<span class="bv">{r[value]:,}</span></li>'
         )
-    parts.append("</svg>")
-    return "".join(parts)
+    return f'<ul class="bars" aria-label="{esc(label)} by {esc(value)}">{"".join(items)}</ul>'
+
+
+def ring(pct: float, caption: str) -> str:
+    """Progress ring (donut) showing one percentage."""
+    r, c = 52, 2 * 3.14159 * 52
+    return (f'<svg class="ring" viewBox="0 0 140 140" role="img" aria-label="{pct}% {esc(caption)}">'
+            f'<circle cx="70" cy="70" r="{r}" class="ring-track"/>'
+            f'<circle cx="70" cy="70" r="{r}" class="ring-fill" stroke-dasharray="{c * pct / 100:.1f} {c:.1f}" transform="rotate(-90 70 70)"/>'
+            f'<text x="70" y="70" text-anchor="middle" class="ring-num">{pct}%</text>'
+            f'<text x="70" y="90" text-anchor="middle" class="ring-cap">{esc(caption)}</text></svg>')
 
 
 def heatmap(rows: list[dict]) -> str:
-    """Day-of-week by hour grid; darker cells mean more requests."""
+    """Day-of-week by hour grid of dots; bigger, stronger dots mean more requests."""
     grid = {(r["weekday"], r["hour"]): r["requests"] for r in rows}
     top = max(grid.values(), default=1)
-    cell, left, topm = 24, 40, 18
-    parts = [f'<svg viewBox="0 0 {left + 24 * cell} {topm + 7 * cell}" role="img" aria-label="Requests by weekday and hour">']
+    cell, left, topm = 26, 44, 22
+    parts = [f'<svg class="dots" viewBox="0 0 {left + 24 * cell} {topm + 7 * cell}" role="img" aria-label="Requests by weekday and hour">']
     for h in range(0, 24, 3):
-        parts.append(f'<text x="{left + h * cell + 2}" y="12" class="small">{h:02d}</text>')
+        parts.append(f'<text x="{left + h * cell + cell / 2}" y="12" text-anchor="middle" class="small">{h:02d}</text>')
     for d in range(7):
-        parts.append(f'<text x="{left - 6}" y="{topm + d * cell + 16}" text-anchor="end" class="small">{WEEKDAYS[d]}</text>')
+        parts.append(f'<text x="{left - 10}" y="{topm + d * cell + cell / 2 + 4}" text-anchor="end" class="small">{WEEKDAYS[d]}</text>')
         for h in range(24):
             n = grid.get((d, h), 0)
+            share = n / top
             parts.append(
-                f'<rect class="heat" x="{left + h * cell}" y="{topm + d * cell}" width="{cell - 2}" height="{cell - 2}"'
-                f' fill-opacity="{0.06 + 0.94 * n / top:.2f}"><title>{WEEKDAYS[d]} {h:02d}:00: {n:,}</title></rect>'
+                f'<circle class="heat" cx="{left + h * cell + cell / 2}" cy="{topm + d * cell + cell / 2}" r="{3 + 8 * share:.1f}"'
+                f' fill-opacity="{0.18 + 0.82 * share:.2f}"><title>{WEEKDAYS[d]} {h:02d}:00: {n:,}</title></circle>'
             )
     parts.append("</svg>")
     return "".join(parts)
@@ -218,25 +224,66 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-<header>
-  <p class="eyebrow">Data analytics project &middot; by <a href="https://github.com/darrock712">Darrick Nguyen</a></p>
-  <h1>Seattle 311 Insights</h1>
-  <p class="pitch">An end-to-end pipeline that turns a year of raw City of Seattle service requests into tested SQL analysis and an interactive dashboard, rebuilt automatically every week, then uses the results to review the design of <a href="#urbanna">UrbanNa</a>, a reporting app I co-built.</p>
-  <ul class="chips" aria-label="Tools used"><li>Python</li><li>SQL (SQLite)</li><li>REST API</li><li>pytest</li><li>GitHub Actions</li><li>JavaScript / SVG</li></ul>
-  <p class="actions"><a class="btn" href="#explore">Explore the data</a> <a class="btn ghost" href="{REPO}/tree/main/sql/queries">Read the SQL</a> <a class="btn ghost" href="#how">How it works</a> <a class="btn ghost" href="{REPO}">GitHub repo</a></p>
-  <p class="lede">Covers requests from <b>{esc(s['first_request'][:10])}</b> to <b>{esc(s['last_request'][:10])}</b>,
-  from the city's open <a href="https://data.seattle.gov/Community-and-Culture/Customer-Service-Requests/5ngg-rpne">Customer Service Requests</a> data.</p>
+<div class="app">
+<nav class="side" aria-label="Sections">
+  <a class="brand" href="#top"><span class="logo" aria-hidden="true"></span>311 Insights</a>
+  <a href="#top"><span class="ni">&#9673;</span>Overview</a>
+  <a href="#findings"><span class="ni">&#10022;</span>Key findings</a>
+  <a href="#urbanna"><span class="ni">&#9670;</span>App review</a>
+  <a href="#explore"><span class="ni">&#9776;</span>Explore</a>
+  <a href="#types"><span class="ni">&#9636;</span>Request types</a>
+  <a href="#districts"><span class="ni">&#9635;</span>Districts</a>
+  <a href="#when"><span class="ni">&#9719;</span>When</a>
+  <a href="#how"><span class="ni">&#9881;</span>How it works</a>
+  <a href="#quality"><span class="ni">&#10003;</span>Data quality</a>
+  <p class="side-foot">Built by <a href="https://github.com/darrock712">Darrick Nguyen</a><br><a href="{REPO}">Source on GitHub</a></p>
+</nav>
+<main id="top">
+<header class="topbar">
+  <div>
+    <p class="eyebrow">Data analytics project &middot; by <a href="https://github.com/darrock712">Darrick Nguyen</a></p>
+    <h1>Seattle 311 Insights</h1>
+  </div>
+  <p class="asof">Data through <b>{esc(s['last_request'][:10])}</b><br>refreshed every Monday</p>
 </header>
 
-<section class="tiles">
-  <div class="tile"><span class="big">{s['total_requests']:,}</span><span>requests</span></div>
-  <div class="tile"><span class="big">{s['pct_open']}%</span><span>still open</span></div>
-  <div class="tile"><span class="big">{esc(top[0]['request_type']) if top else 'n/a'}</span><span>most reported</span></div>
-  <div class="tile"><span class="big">{app_share if app_share is not None else 'n/a'}%</span><span>came in through the Find It, Fix It app</span></div>
+<div class="hero">
+  <section class="card snapshot">
+    <div class="snap-top">
+      {ring(app_share if app_share is not None else 0, 'via the app')}
+      <div>
+        <h2 class="plain">A year of Seattle service requests</h2>
+        <p class="meta">{esc(s['first_request'][:10])} to {esc(s['last_request'][:10])} &middot; from the city's open
+        <a href="https://data.seattle.gov/Community-and-Culture/Customer-Service-Requests/5ngg-rpne">Customer Service Requests</a> data</p>
+        <a class="btn" href="#explore">Explore the data</a>
+      </div>
+    </div>
+    <h3>At a glance</h3>
+    <ul class="glance">
+      <li><span class="ico c1" aria-hidden="true">#</span><b>{s['total_requests']:,}</b><small>requests</small></li>
+      <li><span class="ico c2" aria-hidden="true">&#9684;</span><b>{s['pct_open']}%</b><small>still open</small></li>
+      <li><span class="ico c3" aria-hidden="true">&#9733;</span><b>{esc(top[0]['request_type']) if top else 'n/a'}</b><small>most reported</small></li>
+      <li><span class="ico c4" aria-hidden="true">&#9719;</span><b>{busiest_text}</b><small>busiest hour</small></li>
+    </ul>
+    <p class="pitch">An end-to-end pipeline that turns a year of raw City of Seattle service requests into tested SQL analysis and an interactive dashboard, rebuilt automatically every week, then uses the results to review the design of <a href="#urbanna">UrbanNa</a>, a reporting app I co-built.</p>
+    <ul class="chips" aria-label="Tools used"><li>Python</li><li>SQL (SQLite)</li><li>REST API</li><li>pytest</li><li>GitHub Actions</li><li>JavaScript / SVG</li></ul>
+  </section>
+  <section class="card themes-card">
+    <h2 class="mini">Request themes {sql_link('themes')}</h2>
+    {bar_chart(results.get('themes', []), 'theme', 'requests', highlight='urbanna_focus')}
+    <p class="note"><span class="swatch"></span>UrbanNa's focus</p>
+    <a class="more" href="#urbanna">See the app review &rarr;</a>
+  </section>
+</div>
+
+<section class="jump" aria-label="More to explore">
+  <a class="jcard" href="#findings"><span class="ico c3" aria-hidden="true">&#10022;</span><span><b>Key findings</b><small>Five takeaways, each computed from the data.</small></span></a>
+  <a class="jcard" href="#urbanna"><span class="ico c1" aria-hidden="true">&#9670;</span><span><b>App design review</b><small>Does the data back UrbanNa's design?</small></span></a>
+  <a class="jcard" href="{REPO}/tree/main/sql/queries"><span class="ico c4" aria-hidden="true">&#8984;</span><span><b>Read the SQL</b><small>CTEs, window functions, views.</small></span></a>
+  <a class="jcard" href="#how"><span class="ico c2" aria-hidden="true">&#9881;</span><span><b>How it works</b><small>API to SQLite to SQL to dashboard, tested in CI.</small></span></a>
 </section>
 
-<section class="findings">
+<section id="findings" class="findings">
   <h2>Key findings</h2>
   <ul>{''.join(f'<li>{esc(f)}</li>' for f in findings(results))}</ul>
 </section>
@@ -246,8 +293,7 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
   <p><a href="https://github.com/darrock712/UrbanNa">UrbanNa</a> is a city-issue reporting app I co-built on a team of six (Flutter, Firebase).
   It offers two report types, Construction and Hazard, and was designed around potholes, broken streetlights and fallen trees.
   Seattle's real requests are a way to test that design. A SQL classifier groups the city's ~40 request types into six themes;
-  the highlighted bar is UrbanNa's focus.</p>
-  {bar_chart(results.get('themes', []), 'theme', 'requests', highlight='urbanna_focus')}
+  the orange bar in <a href="#top">Request themes</a> is UrbanNa's focus.</p>
   <div class="review">{''.join(f'<div class="pair"><p class="finding">{esc(f)}</p><p class="rec"><b>Recommendation:</b> {esc(r)}</p></div>' for f, r in urbanna_review(results))}</div>
 </section>
 
@@ -268,25 +314,25 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
   <script type="application/json" id="cube">{script_json(cube_payload(results.get('explore', [])))}</script>
 </section>
 
-<section>
+<section id="types">
   <h2>Top 10 request types {sql_link('top_types')}</h2>
   {bar_chart(top, 'request_type', 'requests')}
   {table(top, [('request_type', 'Type'), ('requests', 'Requests'), ('pct_of_all', '% of all'), ('pct_open', '% still open')])}
 </section>
 
-<section>
+<section id="districts">
   <h2>By council district {sql_link('districts')}</h2>
   {bar_chart(districts, 'district', 'requests')}
   {table(districts, [('district', 'District'), ('requests', 'Requests'), ('top_type', 'Most common type'), ('top_type_requests', 'Count')])}
 </section>
 
-<section>
+<section id="when">
   <h2>When requests arrive {sql_link('weekday_hour')}</h2>
   <p>Busiest hour of the week: <b>{busiest_text}</b>.</p>
   {heatmap(results['weekday_hour'])}
 </section>
 
-<section>
+<section id="channels">
   <h2>How people report {sql_link('channels')}</h2>
   {table(results['channels'], [('channel', 'Channel'), ('requests', 'Requests'), ('pct_of_all', '% of all')])}
 </section>
@@ -302,7 +348,7 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
   </ol>
 </section>
 
-<section>
+<section id="quality">
   <h2>Data quality {sql_link('data_quality')}</h2>
   <p>{q['rows_skipped'] or 0:,} raw rows were skipped while loading (no id, no type, a bad timestamp, or a duplicate id). Of the {q['rows_loaded']:,} rows kept:</p>
   {table(quality, [('field', 'Field'), ('pct', '% missing')])}
@@ -314,6 +360,7 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
   Every number on this page comes from a SQL file in <code>sql/queries/</code>.</p>
 </footer>
 </main>
+</div>
 <script src="explore.js" defer></script>
 </body>
 </html>

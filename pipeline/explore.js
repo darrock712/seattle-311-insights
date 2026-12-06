@@ -1,3 +1,19 @@
+// Sidebar: highlight the link for the section currently on screen.
+(() => {
+  const links = [...document.querySelectorAll(".side a[href^='#']")].filter((a) => !a.classList.contains("brand"));
+  const byId = new Map(links.map((a) => [a.getAttribute("href").slice(1), a]));
+  const targets = [...byId.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+  if (!("IntersectionObserver" in window) || !targets.length) return;
+  const seen = new Map();
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) seen.set(e.target.id, e.isIntersecting);
+    // #top is <main> itself and always intersects, so it only wins when no section does.
+    const current = targets.find((t) => t.id !== "top" && seen.get(t.id)) || targets.find((t) => t.id === "top");
+    if (!current) return;
+    links.forEach((a) => a.classList.toggle("active", a === byId.get(current.id)));
+  }, { rootMargin: "-10% 0px -70% 0px" });
+  targets.forEach((t) => io.observe(t));
+})();
 // Interactive "Explore the data" panel. Reads the cube embedded by report.py and redraws
 // the tiles and charts whenever a filter changes. No libraries; charts are plain SVG.
 (() => {
@@ -39,7 +55,7 @@
     const svg = node("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": "Requests per month" });
     values.forEach((v, i) => {
       const bh = Math.max(2, (plot * v) / top), x = i * step + step * 0.15;
-      const rect = node("rect", { x: x.toFixed(1), y: (plot - bh + 10).toFixed(1), width: (step * 0.7).toFixed(1), height: bh.toFixed(1), rx: 2 });
+      const rect = node("rect", { x: x.toFixed(1), y: (plot - bh + 10).toFixed(1), width: (step * 0.7).toFixed(1), height: bh.toFixed(1), rx: 6, class: "col" });
       rect.append(node("title", {}, `${labels[i]}: ${fmt(v)}`));
       svg.append(rect);
       const [yy, mm] = labels[i].split("-");
@@ -48,22 +64,35 @@
     target.replaceChildren(svg);
   }
 
+  // Same rounded bars as the static report, but each row is a button that filters.
   function barChart(target, items, onPick) {
-    const w = 460, barH = 20, gap = 6, labelW = 210;
     const top = Math.max(...items.map((it) => it.value), 1);
-    const svg = node("svg", { viewBox: `0 0 ${w} ${Math.max(items.length * (barH + gap), 20)}`, role: "img", "aria-label": "Breakdown" });
-    items.forEach((it, i) => {
-      const y = i * (barH + gap), bw = Math.max(2, ((w - labelW - 70) * it.value) / top);
-      const g = node("g", { class: it.selected ? "pick sel" : "pick", tabindex: 0, role: "button", "aria-label": `Filter to ${it.label}` });
-      g.append(node("text", { x: labelW - 8, y: y + 14, "text-anchor": "end" }, it.label.length > 30 ? it.label.slice(0, 29) + "…" : it.label));
-      const rect = node("rect", { x: labelW, y, width: bw.toFixed(1), height: barH, rx: 3 });
-      rect.append(node("title", {}, `${it.label}: ${fmt(it.value)} (click to filter)`));
-      g.append(rect, node("text", { x: (labelW + bw + 6).toFixed(1), y: y + 14 }, fmt(it.value)));
-      g.addEventListener("click", () => onPick(it.key));
-      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(it.key); } });
-      svg.append(g);
-    });
-    target.replaceChildren(svg);
+    const list = document.createElement("ul");
+    list.className = "bars pickable";
+    for (const it of items) {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = it.selected ? "bar sel" : "bar";
+      btn.title = `${it.label}: ${fmt(it.value)} (click to filter)`;
+      const label = document.createElement("span");
+      label.className = "bl";
+      label.textContent = it.label;
+      const track = document.createElement("span");
+      track.className = "track";
+      const fill = document.createElement("span");
+      fill.className = "fill";
+      fill.style.width = `${Math.max(1.5, (100 * it.value) / top).toFixed(1)}%`;
+      track.append(fill);
+      const val = document.createElement("span");
+      val.className = "bv";
+      val.textContent = fmt(it.value);
+      btn.append(label, track, val);
+      btn.addEventListener("click", () => onPick(it.key));
+      li.append(btn);
+      list.append(li);
+    }
+    target.replaceChildren(list);
   }
 
   function tile(big, small) {

@@ -143,7 +143,7 @@ def test_urbanna_review_is_computed_from_themes(results):
     assert any("33.3% of street and infrastructure requests" in f for f, _ in pairs)  # above 30.0% overall
     assert all(rec for _, rec in pairs)
     page = report.render(results)
-    assert 'class="focus"' in page and "Recommendation:" in page
+    assert 'class="bar focus"' in page and "Recommendation:" in page
 
 
 def test_urbanna_review_empty_without_data():

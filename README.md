@@ -9,7 +9,7 @@ An end-to-end data analytics project: **Python ETL → SQLite → SQL analysis �
 
 What do Seattle residents report to the city, where, and when? The pipeline pulls a year of the City of Seattle's public [Customer Service Requests](https://data.seattle.gov/Community-and-Culture/Customer-Service-Requests/5ngg-rpne) (Find It, Fix It) data, about **325,000 requests**, cleans and loads it into SQLite, answers the questions in plain SQL, and publishes a dashboard with written findings.
 
-<img src="docs/report.jpg" alt="The dashboard: project summary, headline numbers and key findings" width="700">
+<img src="docs/report.jpg" alt="The dashboard: sidebar, snapshot ring, at-a-glance numbers and request themes" width="700">
 
 **Skills shown:** SQL (CTEs, window functions, views, conditional aggregation) · Python data cleaning and validation · REST API extraction with paging · automated testing · CI/CD and scheduled refresh · data storytelling and data-quality reporting.
 
@@ -41,7 +41,7 @@ data/requests.csv ──► pipeline/load.py ──► data/seattle311.db (SQLit
 - **SQL does the analysis.** Every number on the page comes from a file in [`sql/queries/`](sql/queries): aggregates, a CTE with a `ROW_NUMBER()` window function for each district's top problem, a view that folds the city's ten status values into open / transferred / closed.
 - **Cleaning is explicit and tested.** Rows without an id, type or valid timestamp are skipped and counted; duplicate ids across API pages are dropped; ZIP+4 is cut to 5 digits; council districts outside 1 to 7 become unknown.
 - **No dependencies at runtime.** Python standard library only (`urllib`, `csv`, `sqlite3`, `html`). Charts are inline SVG, and every value is HTML-escaped. The explorer is a small vanilla-JS file (`pipeline/explore.js`) that reads a pre-aggregated cube (type × district × month) from [`explore.sql`](sql/queries/explore.sql), so the page stays fast without shipping 325,000 rows.
-- **23 pytest tests** run against a small fixture CSV with known answers, including bad rows, duplicates, ties and an empty database. The download step is tested with a fake API.
+- **26 pytest tests** run against a small fixture CSV with known answers, including bad rows, duplicates, ties and an empty database. The download step is tested with a fake API.
 
 ## Run it yourself
 
