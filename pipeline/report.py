@@ -219,9 +219,9 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Seattle 311 Insights</title>
+<title>Seattle Service Requests: a data analytics dashboard</title>
 <meta name="description" content="What Seattle residents report to the city: {s['total_requests']:,} Find It, Fix It requests analyzed with SQL.">
-<meta property="og:title" content="Seattle 311 Insights">
+<meta property="og:title" content="Seattle Service Requests">
 <meta property="og:description" content="A year of Seattle service requests ({s['total_requests']:,}), analyzed in SQL and refreshed weekly.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{SITE_URL}">
@@ -233,7 +233,7 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 <body>
 <div class="app">
 <nav class="side" aria-label="Sections">
-  <a class="brand" href="#top"><span class="logo" aria-hidden="true"></span>311 Insights</a>
+  <a class="brand" href="#top"><span class="logo" aria-hidden="true"></span>Service Requests</a>
   <a href="#top"><span class="ni">&#9673;</span>Overview</a>
   <a href="#findings"><span class="ni">&#10022;</span>Key findings</a>
   <a href="#urbanna"><span class="ni">&#9670;</span>App review</a>
@@ -249,7 +249,8 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 <header class="topbar">
   <div>
     <p class="eyebrow">Data analytics project &middot; by <a href="https://github.com/darrock712">Darrick Nguyen</a></p>
-    <h1>Seattle 311 Insights</h1>
+    <h1>Seattle Service Requests</h1>
+    <p class="lede">What residents report to the city through 311, Seattle&rsquo;s non-emergency service line, and what it means for app design.</p>
   </div>
   <p class="asof">Data through <b>{esc(s['last_request'][:10])}</b><br>refreshed every Monday</p>
 </header>

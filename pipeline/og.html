@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- Source for og.png (the link preview image). Rebuild with headless Edge/Chrome:
+     msedge --headless --screenshot=pipeline/og.png --window-size=1200,630 --hide-scrollbars pipeline/og.html -->
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; width: 1200px; height: 630px; background: #f4f3f1; font-family: "Segoe UI", system-ui, sans-serif; color: #2b2f33; display: flex; align-items: center; gap: 56px; padding: 0 72px; box-sizing: border-box; }
+.text { flex: 1; }
+.eyebrow { font-size: 20px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7a8188; margin: 0 0 14px; }
+h1 { font-size: 74px; line-height: 1.02; margin: 0 0 22px; letter-spacing: -.01em; }
+p { font-size: 28px; line-height: 1.35; color: #4a5056; margin: 0; }
+.chips { display: flex; gap: 10px; margin-top: 28px; }
+.chips span { background: #fff; border-radius: 999px; padding: 7px 18px; font-size: 20px; font-weight: 700; color: #6b4a2b; }
+.card { width: 400px; background: #fff; border-radius: 28px; box-shadow: 0 10px 40px rgba(40,30,20,.1); padding: 36px; box-sizing: border-box; text-align: center; }
+.card small { display: block; font-size: 18px; color: #5f666d; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; margin-top: 14px; }
+.bars { margin-top: 26px; text-align: left; display: grid; gap: 14px; }
+.bars div { font-size: 18px; font-weight: 600; }
+.t { height: 14px; background: #f3efe9; border-radius: 999px; margin-top: 5px; overflow: hidden; }
+.f { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f2b234, #f5c45a); }
+.f.o { background: linear-gradient(90deg, #f26a3d, #f58a63); }
+</style></head><body>
+<div class="text">
+  <p class="eyebrow">Data analytics project</p>
+  <h1>Seattle Service Requests</h1>
+  <p>A year of 311 reports, cleaned in Python, analyzed in SQL, refreshed weekly.</p>
+  <div class="chips"><span>Python</span><span>SQL</span><span>pytest</span><span>GitHub Actions</span></div>
+</div>
+<div class="card">
+  <svg width="200" height="200" viewBox="0 0 140 140">
+    <circle cx="70" cy="70" r="52" fill="none" stroke="#f3efe9" stroke-width="14"/>
+    <circle cx="70" cy="70" r="52" fill="none" stroke="#f2b234" stroke-width="14" stroke-linecap="round" stroke-dasharray="264.3 326.7" transform="rotate(-90 70 70)"/>
+    <text x="70" y="78" text-anchor="middle" font-size="26" font-weight="800" fill="#2b2f33" font-family="Segoe UI">80.9%</text>
+  </svg>
+  <small>reported through the app</small>
+  <div class="bars">
+    <div>Encampments<div class="t"><div class="f" style="width:100%"></div></div></div>
+    <div>Vehicles and parking<div class="t"><div class="f" style="width:96%"></div></div></div>
+    <div>Streets and infrastructure<div class="t"><div class="f o" style="width:44%"></div></div></div>
+  </div>
+</div>
+</body></html>

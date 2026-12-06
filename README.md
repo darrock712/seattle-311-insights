@@ -1,4 +1,4 @@
-# Seattle 311 Insights
+# Seattle Service Requests
 
 [![ci](https://github.com/darrock712/seattle-311-insights/actions/workflows/ci.yml/badge.svg)](https://github.com/darrock712/seattle-311-insights/actions/workflows/ci.yml)
 [![publish](https://github.com/darrock712/seattle-311-insights/actions/workflows/publish.yml/badge.svg)](https://github.com/darrock712/seattle-311-insights/actions/workflows/publish.yml)
@@ -7,7 +7,7 @@
 
 An end-to-end data analytics project: **Python ETL → SQLite → SQL analysis → interactive dashboard**, tested with pytest and rebuilt every Monday by GitHub Actions.
 
-What do Seattle residents report to the city, where, and when? The pipeline pulls a year of the City of Seattle's public [Customer Service Requests](https://data.seattle.gov/Community-and-Culture/Customer-Service-Requests/5ngg-rpne) (Find It, Fix It) data, about **325,000 requests**, cleans and loads it into SQLite, answers the questions in plain SQL, and publishes a dashboard with written findings.
+What do Seattle residents report to the city through 311 (its non-emergency service line), where, and when? The pipeline pulls a year of the City of Seattle's public [Customer Service Requests](https://data.seattle.gov/Community-and-Culture/Customer-Service-Requests/5ngg-rpne) (Find It, Fix It) data, about **325,000 requests**, cleans and loads it into SQLite, answers the questions in plain SQL, and publishes a dashboard with written findings.
 
 <img src="docs/report.jpg" alt="The dashboard: sidebar, snapshot ring, at-a-glance numbers and request themes" width="700">
 
