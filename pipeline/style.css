@@ -21,3 +21,37 @@ td:not(:first-child), th:not(:first-child) { text-align: right; }
 footer { color: var(--muted); font-size: .85rem; }
 code { background: #eef2f4; padding: 1px 4px; border-radius: 4px; }
 .note { color: var(--muted); margin: -6px 0 8px; font-size: .9rem; }
+h3 { margin: 0 0 6px; font-size: 1rem; color: var(--muted); font-weight: 600; }
+.findings ul { margin: 0; padding-left: 20px; }
+.findings li { margin: 6px 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 8px 0 14px; }
+.filters label { display: flex; flex-direction: column; font-size: .85rem; color: var(--muted); gap: 4px; }
+.filters select, .filters button { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); max-width: 100%; }
+.filters button { cursor: pointer; }
+.filters button:hover, .filters select:focus { border-color: var(--accent); }
+.explore .tiles { margin-bottom: 14px; }
+.explore .tile { background: var(--bg); }
+.grid { display: grid; gap: 18px; }
+@media (min-width: 900px) { main { max-width: 1040px; } .grid { grid-template-columns: 1fr 1fr; } }
+.pick { cursor: pointer; }
+.pick:hover rect, .pick:focus rect { fill: #154f63; }
+.pick:focus { outline: none; }
+.eyebrow { margin: 0 0 4px; font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.pitch { font-size: 1.15rem; margin: 4px 0 12px; max-width: 46em; }
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0 0 14px; }
+.chips li { background: #e3eef2; color: #164f63; border-radius: 999px; padding: 2px 10px; font-size: .82rem; font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.btn { display: inline-block; padding: 7px 14px; border-radius: 8px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; font-size: .92rem; border: 1px solid var(--accent); }
+.btn:hover { background: #154f63; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.ghost:hover { background: #e3eef2; }
+h2 { display: flex; align-items: center; gap: 10px; }
+a.sql { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-decoration: none; border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; color: var(--muted); }
+a.sql:hover { color: var(--accent); border-color: var(--accent); }
+.steps { margin: 0; padding-left: 22px; }
+.steps li { margin: 8px 0; }
+.explore svg { font-size: 15px; }
+.explore svg .small { font-size: 13px; }
+.explore .pick.sel rect { fill: #e07a2f; }
+.explore .pick.sel text { font-weight: 700; }
+.explore .tiles { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }

@@ -3,19 +3,26 @@
 [![ci](https://github.com/darrock712/seattle-311-insights/actions/workflows/ci.yml/badge.svg)](https://github.com/darrock712/seattle-311-insights/actions/workflows/ci.yml)
 [![publish](https://github.com/darrock712/seattle-311-insights/actions/workflows/publish.yml/badge.svg)](https://github.com/darrock712/seattle-311-insights/actions/workflows/publish.yml)
 
-**Live report: https://darrock712.github.io/seattle-311-insights/**
+**Live dashboard: https://darrock712.github.io/seattle-311-insights/**
 
-What do Seattle residents report to the city, where, and when? This project pulls a year of the City of Seattle's public [Customer Service Requests](https://data.seattle.gov/Community-and-Culture/Customer-Service-Requests/5ngg-rpne) (Find It, Fix It) data, about **325,000 requests**, loads it into SQLite, answers six questions in plain SQL, and publishes the answers as a static web page. GitHub Actions rebuilds it from fresh data every Monday.
+An end-to-end data analytics project: **Python ETL → SQLite → SQL analysis → interactive dashboard**, tested with pytest and rebuilt every Monday by GitHub Actions.
 
-<img src="docs/report.jpg" alt="The report: headline numbers and the top 10 request types" width="600">
+What do Seattle residents report to the city, where, and when? The pipeline pulls a year of the City of Seattle's public [Customer Service Requests](https://data.seattle.gov/Community-and-Culture/Customer-Service-Requests/5ngg-rpne) (Find It, Fix It) data, about **325,000 requests**, cleans and loads it into SQLite, answers the questions in plain SQL, and publishes a dashboard with written findings.
+
+<img src="docs/report.jpg" alt="The dashboard: project summary, headline numbers and key findings" width="700">
+
+**Skills shown:** SQL (CTEs, window functions, views, conditional aggregation) · Python data cleaning and validation · REST API extraction with paging · automated testing · CI/CD and scheduled refresh · data storytelling and data-quality reporting.
 
 ## What it shows
 
+- **Key findings** in plain language, each computed from the query results (no hand-typed numbers)
+- **Interactive explorer:** filter by council district and request type; the KPI tiles, monthly trend and breakdown chart update together, bars are clickable to cross-filter, and the filtered view is kept in the URL so it can be shared
 - The 10 most reported problems, their share of all requests and how many are still open
-- Requests per month (complete months only)
 - Requests per City Council district, with each district's most common problem
 - A weekday-by-hour heat map of when requests arrive
 - How people report: the Find It, Fix It app, web, phone, email
+- A data-quality section: rows skipped while loading and missing fields
+- Every chart links to the SQL file behind it
 
 ## How it works
 
@@ -32,8 +39,8 @@ data/requests.csv ──► pipeline/load.py ──► data/seattle311.db (SQLit
 
 - **SQL does the analysis.** Every number on the page comes from a file in [`sql/queries/`](sql/queries): aggregates, a CTE with a `ROW_NUMBER()` window function for each district's top problem, a view that folds the city's ten status values into open / transferred / closed.
 - **Cleaning is explicit and tested.** Rows without an id, type or valid timestamp are skipped and counted; duplicate ids across API pages are dropped; ZIP+4 is cut to 5 digits; council districts outside 1 to 7 become unknown.
-- **No dependencies at runtime.** Python standard library only (`urllib`, `csv`, `sqlite3`, `html`). Charts are inline SVG, and every value is HTML-escaped.
-- **17 pytest tests** run against a small fixture CSV with known answers, including bad rows, duplicates and an empty database. The download step is tested with a fake API.
+- **No dependencies at runtime.** Python standard library only (`urllib`, `csv`, `sqlite3`, `html`). Charts are inline SVG, and every value is HTML-escaped. The explorer is a small vanilla-JS file (`pipeline/explore.js`) that reads a pre-aggregated cube (type × district × month) from [`explore.sql`](sql/queries/explore.sql), so the page stays fast without shipping 325,000 rows.
+- **23 pytest tests** run against a small fixture CSV with known answers, including bad rows, duplicates, ties and an empty database. The download step is tested with a fake API.
 
 ## Run it yourself
 

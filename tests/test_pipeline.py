@@ -106,6 +106,49 @@ def test_data_quality(results):
     assert q["pct_no_channel"] == 0.0
 
 
+def test_explore_cube_matches_monthly_totals_and_keeps_unknown_district(results):
+    rows = results["explore"]
+    assert sum(r["requests"] for r in rows) == sum(r["requests"] for r in results["monthly"]) == 8
+    assert {r["month"] for r in rows} == {"2026-01", "2026-02"}  # in-progress month left out
+    assert 0 in {r["district"] for r in rows}  # unknown district kept as 0, not dropped
+    assert all(0 <= r["still_open"] <= r["requests"] for r in rows)
+
+
+def test_explore_groups_types_beyond_top_12_as_other(tmp_path):
+    header = FIXTURE.read_text().splitlines()[0]
+    body = [f"X-{i},Type {i:02d},D,2026-01-0{1 + i % 9}T10:00:00.000,M,Closed,98101,1,A" for i in range(14)]
+    body.append("X-last,Type 00,D,2026-02-01T10:00:00.000,M,Closed,98101,1,A")  # makes Feb the in-progress month
+    csv_path = tmp_path / "many.csv"
+    csv_path.write_text(header + "\n" + "\n".join(body) + "\n")
+    load.load(csv_path, tmp_path / "m.db")
+    types = {r["request_type"] for r in report.run_queries(tmp_path / "m.db")["explore"]}
+    assert len(types) == 13 and "Other" in types
+
+
+def test_cube_payload_packs_rows():
+    rows = [{"request_type": "Other", "district": 0, "month": "2026-02", "requests": 3, "still_open": 1},
+            {"request_type": "Pothole", "district": 2, "month": "2026-01", "requests": 5, "still_open": 2}]
+    p = report.cube_payload(rows)
+    assert p["types"] == ["Pothole", "Other"]  # "Other" always last
+    assert p["months"] == ["2026-01", "2026-02"]
+    assert p["rows"] == [[1, 0, 1, 3, 1], [0, 2, 0, 5, 2]]
+
+
+def test_script_json_cannot_close_the_script_tag():
+    assert "</script>" not in report.script_json({"t": "</script><b>"})
+
+
+def test_findings_are_computed_from_results(results):
+    text = " ".join(report.findings(results))
+    assert "Graffiti alone was 40.0%" in text
+    assert "District 3 filed the most requests" in text
+    assert "60.0% of requests came in through the Find It, Fix It app" in text
+    assert "busiest month" not in text  # Jan and Feb tie at 4, so no busiest/quietest claim
+    results["monthly"][1]["requests"] = 6
+    text = " ".join(report.findings(results))
+    assert "busiest month was February 2026 (6 requests), 50% more than the quietest, January 2026 (4)" in text
+
+
 # --- report ---------------------------------------------------------------------
 
 def test_render_contains_numbers_and_escapes(results):
@@ -122,6 +165,8 @@ def test_write_site(db, tmp_path):
     page = report.write_site(db, tmp_path / "site")
     assert page.exists()
     assert (tmp_path / "site" / "style.css").exists()
+    assert (tmp_path / "site" / "explore.js").exists()
+    assert 'id="cube"' in page.read_text() and 'src="explore.js"' in page.read_text()
     assert (tmp_path / "site" / "og.png").stat().st_size > 1000
     assert 'og:image" content="https://darrock712.github.io/seattle-311-insights/og.png"' in page.read_text()
     assert (tmp_path / "site" / "data.json").read_text().startswith("{")

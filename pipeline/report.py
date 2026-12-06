@@ -10,6 +10,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 QUERIES = ROOT / "sql" / "queries"
 SITE_URL = "https://darrock712.github.io/seattle-311-insights/"
+REPO = "https://github.com/darrock712/seattle-311-insights"
+
+
+def sql_link(query: str) -> str:
+    """Small link from a chart heading to the SQL file that produced it."""
+    return f'<a class="sql" href="{REPO}/blob/main/sql/queries/{query}.sql">SQL</a>'
 WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
 
@@ -50,26 +56,6 @@ def bar_chart(rows: list[dict], label: str, value: str, width: int = 640) -> str
     return "".join(parts)
 
 
-def column_chart(rows: list[dict], label: str, value: str, width: int = 640, height: int = 220) -> str:
-    """Vertical column chart as inline SVG (used for the monthly trend)."""
-    if not rows:
-        return "<p>No data.</p>"
-    top = max(r[value] for r in rows) or 1
-    plot_h = height - 40
-    step = width / len(rows)
-    parts = [f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="{esc(value)} per {esc(label)}">']
-    for i, r in enumerate(rows):
-        h = max(2, plot_h * r[value] / top)
-        x = i * step + step * 0.15
-        parts.append(
-            f'<rect x="{x:.1f}" y="{plot_h - h + 10:.1f}" width="{step * 0.7:.1f}" height="{h:.1f}" rx="2">'
-            f'<title>{esc(r[label])}: {r[value]:,}</title></rect>'
-            f'<text x="{x + step * 0.35:.1f}" y="{height - 8}" text-anchor="middle" class="small">{esc(str(r[label])[2:])}</text>'
-        )
-    parts.append("</svg>")
-    return "".join(parts)
-
-
 def heatmap(rows: list[dict]) -> str:
     """Day-of-week by hour grid; darker cells mean more requests."""
     grid = {(r["weekday"], r["hour"]): r["requests"] for r in rows}
@@ -97,6 +83,68 @@ def table(rows: list[dict], columns: list[tuple[str, str]]) -> str:
         for r in rows
     )
     return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
+
+
+def month_name(month: str) -> str:
+    """'2026-03' -> 'March 2026'."""
+    return datetime.strptime(month, "%Y-%m").strftime("%B %Y")
+
+
+def findings(results: dict[str, list[dict]]) -> list[str]:
+    """Plain-language takeaways, each computed from the query results (no hand-typed numbers)."""
+    out: list[str] = []
+    top = results["top_types"]
+    if top:
+        top3 = round(sum(r["pct_of_all"] for r in top[:3]), 1)
+        names = ", ".join(r["request_type"] for r in top[:3])
+        out.append(f"Three request types ({names}) made up {top3}% of all requests; "
+                   f"{top[0]['request_type']} alone was {top[0]['pct_of_all']}%.")
+    districts = results["districts"]
+    if districts:
+        known = sum(r["requests"] for r in districts) or 1
+        d, low = districts[0], districts[-1]
+        out.append(f"District {d['district']} filed the most requests ({d['requests']:,}, "
+                   f"{100 * d['requests'] / known:.1f}% of those with a known district), "
+                   f"{d['requests'] / max(low['requests'], 1):.1f}x District {low['district']}; "
+                   f"its most common issue was {d['top_type']}.")
+    monthly = results["monthly"]
+    hi = max(monthly, key=lambda r: r["requests"], default=None)
+    lo = min(monthly, key=lambda r: r["requests"], default=None)
+    if hi and lo and hi["requests"] > lo["requests"]:
+        out.append(f"The busiest month was {month_name(hi['month'])} ({hi['requests']:,} requests), "
+                   f"{100 * (hi['requests'] - lo['requests']) / max(lo['requests'], 1):.0f}% more than "
+                   f"the quietest, {month_name(lo['month'])} ({lo['requests']:,}).")
+    app = next((c for c in results["channels"] if c["channel"].startswith("Find It")), None)
+    if app:
+        out.append(f"{app['pct_of_all']}% of requests came in through the Find It, Fix It app, "
+                   "so the app is the main way residents reach the city.")
+    if top:
+        slow = max(top, key=lambda r: r["pct_open"])
+        line = (f"Among the top 10 types, {slow['request_type']} had the highest share not closed "
+                f"in this dataset ({slow['pct_open']}%)")
+        if slow["pct_open"] >= 50:
+            line += ("; a share that high usually means the department closes the work in its own system "
+                     "(see the note at the bottom), so treat it as a data-quality flag rather than a backlog")
+        out.append(line + ".")
+    return out
+
+
+def cube_payload(rows: list[dict]) -> dict:
+    """Pack the explore cube compactly: lookup lists plus [type, district, month, requests, open] rows."""
+    types = sorted({r["request_type"] for r in rows}, key=lambda t: (t == "Other", t))
+    months = sorted({r["month"] for r in rows})
+    ti = {t: i for i, t in enumerate(types)}
+    mi = {m: i for i, m in enumerate(months)}
+    return {
+        "types": types,
+        "months": months,
+        "rows": [[ti[r["request_type"]], r["district"], mi[r["month"]], r["requests"], r["still_open"]] for r in rows],
+    }
+
+
+def script_json(data: object) -> str:
+    """JSON that is safe inside a <script> element."""
+    return json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
 
 
 def render(results: dict[str, list[dict]], generated: datetime | None = None) -> str:
@@ -137,10 +185,13 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 <body>
 <main>
 <header>
+  <p class="eyebrow">Data analytics project &middot; by <a href="https://github.com/darrock712">Darrick Nguyen</a></p>
   <h1>Seattle 311 Insights</h1>
-  <p class="lede">What Seattle residents reported to the city between <b>{esc(s['first_request'][:10])}</b> and <b>{esc(s['last_request'][:10])}</b>,
-  from the city's open <a href="https://data.seattle.gov/Community-and-Culture/Customer-Service-Requests/5ngg-rpne">Customer Service Requests</a> data.
-  Refreshed weekly by a Python + SQLite pipeline. <a href="https://github.com/darrock712/seattle-311-insights">Source and SQL on GitHub</a>.</p>
+  <p class="pitch">An end-to-end pipeline that turns a year of raw City of Seattle service requests into tested SQL analysis and an interactive dashboard, rebuilt automatically every week.</p>
+  <ul class="chips" aria-label="Tools used"><li>Python</li><li>SQL (SQLite)</li><li>REST API</li><li>pytest</li><li>GitHub Actions</li><li>JavaScript / SVG</li></ul>
+  <p class="actions"><a class="btn" href="#explore">Explore the data</a> <a class="btn ghost" href="{REPO}/tree/main/sql/queries">Read the SQL</a> <a class="btn ghost" href="#how">How it works</a> <a class="btn ghost" href="{REPO}">GitHub repo</a></p>
+  <p class="lede">Covers requests from <b>{esc(s['first_request'][:10])}</b> to <b>{esc(s['last_request'][:10])}</b>,
+  from the city's open <a href="https://data.seattle.gov/Community-and-Culture/Customer-Service-Requests/5ngg-rpne">Customer Service Requests</a> data.</p>
 </header>
 
 <section class="tiles">
@@ -150,37 +201,64 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
   <div class="tile"><span class="big">{app_share if app_share is not None else 'n/a'}%</span><span>came in through the Find It, Fix It app</span></div>
 </section>
 
+<section class="findings">
+  <h2>Key findings</h2>
+  <ul>{''.join(f'<li>{esc(f)}</li>' for f in findings(results))}</ul>
+</section>
+
+<section id="explore" class="explore">
+  <h2>Explore the data {sql_link('explore')}</h2>
+  <p class="note">Filter by council district and request type; every chart below updates. Complete months only. The 12 most reported types are listed; the rest are grouped as "Other".</p>
+  <div class="filters">
+    <label>District <select id="f-district"></select></label>
+    <label>Request type <select id="f-type"></select></label>
+    <button type="button" id="f-reset">Reset</button>
+  </div>
+  <div class="tiles" id="x-tiles" aria-live="polite"></div>
+  <div class="grid">
+    <div><h3>Requests per month</h3><div id="x-month"></div></div>
+    <div><h3 id="x-split-title">By request type</h3><div id="x-split"></div></div>
+  </div>
+  <noscript><p>Turn on JavaScript to use the filters. The full static report follows.</p></noscript>
+  <script type="application/json" id="cube">{script_json(cube_payload(results.get('explore', [])))}</script>
+</section>
+
 <section>
-  <h2>Top 10 request types</h2>
+  <h2>Top 10 request types {sql_link('top_types')}</h2>
   {bar_chart(top, 'request_type', 'requests')}
   {table(top, [('request_type', 'Type'), ('requests', 'Requests'), ('pct_of_all', '% of all'), ('pct_open', '% still open')])}
 </section>
 
 <section>
-  <h2>Requests per month</h2>
-  <p class="note">Complete months only.</p>
-  {column_chart(results['monthly'], 'month', 'requests')}
-</section>
-
-<section>
-  <h2>By council district</h2>
+  <h2>By council district {sql_link('districts')}</h2>
   {bar_chart(districts, 'district', 'requests')}
   {table(districts, [('district', 'District'), ('requests', 'Requests'), ('top_type', 'Most common type'), ('top_type_requests', 'Count')])}
 </section>
 
 <section>
-  <h2>When requests arrive</h2>
+  <h2>When requests arrive {sql_link('weekday_hour')}</h2>
   <p>Busiest hour of the week: <b>{busiest_text}</b>.</p>
   {heatmap(results['weekday_hour'])}
 </section>
 
 <section>
-  <h2>How people report</h2>
+  <h2>How people report {sql_link('channels')}</h2>
   {table(results['channels'], [('channel', 'Channel'), ('requests', 'Requests'), ('pct_of_all', '% of all')])}
 </section>
 
+<section id="how">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><b>Extract</b> &mdash; Python pages through the city's Socrata REST API and downloads {(q['rows_loaded'] or 0) + (q['rows_skipped'] or 0):,} raw rows (one year of requests).</li>
+    <li><b>Clean and load</b> &mdash; each row is validated (ids, timestamps, ZIP codes, council districts), {q['rows_skipped'] or 0:,} bad or duplicate rows are dropped, and the rest load into an indexed SQLite table with a view that groups the city's ten statuses into open / closed / transferred.</li>
+    <li><b>Analyze in SQL</b> &mdash; {len(results)} query files (CTEs, window functions, conditional aggregation) produce every number on this page. Each chart links to its query.</li>
+    <li><b>Test</b> &mdash; pytest checks the cleaning rules and every query against a small fixture with known answers (bad rows, duplicates, ties, empty data). The tests caught a ZIP-code validation bug before release.</li>
+    <li><b>Publish</b> &mdash; GitHub Actions runs the tests, re-downloads the data and redeploys this page to GitHub Pages every Monday, so the dashboard never goes stale.</li>
+  </ol>
+</section>
+
 <section>
-  <h2>Data quality</h2>
+  <h2>Data quality {sql_link('data_quality')}</h2>
   <p>{q['rows_skipped'] or 0:,} raw rows were skipped while loading (no id, no type, a bad timestamp, or a duplicate id). Of the {q['rows_loaded']:,} rows kept:</p>
   {table(quality, [('field', 'Field'), ('pct', '% missing')])}
 </section>
@@ -191,6 +269,7 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
   Every number on this page comes from a SQL file in <code>sql/queries/</code>.</p>
 </footer>
 </main>
+<script src="explore.js" defer></script>
 </body>
 </html>
 """
@@ -200,7 +279,8 @@ def write_site(db_path: Path, site_dir: Path) -> Path:
     results = run_queries(db_path)
     site_dir.mkdir(parents=True, exist_ok=True)
     (site_dir / "index.html").write_text(render(results), encoding="utf-8")
-    (site_dir / "data.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
-    (site_dir / "style.css").write_text((ROOT / "pipeline" / "style.css").read_text(encoding="utf-8"), encoding="utf-8")
+    (site_dir / "data.json").write_text(json.dumps(results, separators=(",", ":")), encoding="utf-8")
+    for name in ("style.css", "explore.js"):
+        (site_dir / name).write_text((ROOT / "pipeline" / name).read_text(encoding="utf-8"), encoding="utf-8")
     (site_dir / "og.png").write_bytes((ROOT / "pipeline" / "og.png").read_bytes())
     return site_dir / "index.html"
