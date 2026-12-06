@@ -15,6 +15,7 @@ What do Seattle residents report to the city, where, and when? The pipeline pull
 
 ## What it shows
 
+- **A data-backed review of [UrbanNa](https://github.com/darrock712/UrbanNa)**, a city-issue reporting app I co-built: a SQL classifier ([`themes.sql`](sql/queries/themes.sql)) groups the city's ~40 request types into six themes and compares them with what UrbanNa was designed for, then turns each finding into a product recommendation
 - **Key findings** in plain language, each computed from the query results (no hand-typed numbers)
 - **Interactive explorer:** filter by council district and request type; the KPI tiles, monthly trend and breakdown chart update together, bars are clickable to cross-filter, and the filtered view is kept in the URL so it can be shared
 - The 10 most reported problems, their share of all requests and how many are still open

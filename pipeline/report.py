@@ -16,6 +16,7 @@ REPO = "https://github.com/darrock712/seattle-311-insights"
 def sql_link(query: str) -> str:
     """Small link from a chart heading to the SQL file that produced it."""
     return f'<a class="sql" href="{REPO}/blob/main/sql/queries/{query}.sql">SQL</a>'
+FOCUS_CLASS = ' class="focus"'
 WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
 
@@ -36,8 +37,8 @@ def esc(value: object) -> str:
     return html.escape(str(value))
 
 
-def bar_chart(rows: list[dict], label: str, value: str, width: int = 640) -> str:
-    """Horizontal bar chart as inline SVG."""
+def bar_chart(rows: list[dict], label: str, value: str, width: int = 640, highlight: str | None = None) -> str:
+    """Horizontal bar chart as inline SVG. Rows where row[highlight] is truthy get the accent colour."""
     if not rows:
         return "<p>No data.</p>"
     top = max(r[value] for r in rows) or 1
@@ -49,7 +50,7 @@ def bar_chart(rows: list[dict], label: str, value: str, width: int = 640) -> str
         w = max(2, (width - label_w - 70) * r[value] / top)
         parts.append(
             f'<text x="{label_w - 8}" y="{y + 15}" text-anchor="end">{esc(r[label])}</text>'
-            f'<rect x="{label_w}" y="{y}" width="{w:.1f}" height="{bar_h}" rx="3"><title>{esc(r[label])}: {r[value]:,}</title></rect>'
+            f'<rect{FOCUS_CLASS if highlight and r.get(highlight) else ""} x="{label_w}" y="{y}" width="{w:.1f}" height="{bar_h}" rx="3"><title>{esc(r[label])}: {r[value]:,}</title></rect>'
             f'<text x="{label_w + w + 6:.1f}" y="{y + 15}">{r[value]:,}</text>'
         )
     parts.append("</svg>")
@@ -129,6 +130,40 @@ def findings(results: dict[str, list[dict]]) -> list[str]:
     return out
 
 
+def urbanna_review(results: dict[str, list[dict]]) -> list[tuple[str, str]]:
+    """(finding, recommendation) pairs comparing UrbanNa's design with the real request mix."""
+    themes = results.get("themes", [])
+    focus = next((t for t in themes if t["urbanna_focus"]), None)
+    if not themes or not focus:
+        return []
+    out: list[tuple[str, str]] = []
+    biggest = themes[0]
+    outside = round(100 - focus["pct_of_all"], 1)
+    lead = (f"{biggest['theme']} is the largest theme ({biggest['pct_of_all']}%). "
+            if biggest is not focus else "")
+    out.append((
+        f"Streets and infrastructure, the problems UrbanNa was designed around, are {focus['pct_of_all']}% of real requests. "
+        f"{lead}{outside}% of reports fall outside UrbanNa's focus.",
+        "Replace the two report types (Construction, Hazard) with categories that match the real themes, "
+        "so most reports have an obvious place to go.",
+    ))
+    app = next((c for c in results["channels"] if c["channel"].startswith("Find It")), None)
+    if app:
+        out.append((
+            f"{app['pct_of_all']}% of Seattle's requests come in through the city's mobile app.",
+            "This supports UrbanNa's mobile-first, GPS-tagged design: put effort into making reporting fast on a phone before building a desktop site.",
+        ))
+    overall = (results["summary"][0]["pct_open"] or 0) if results.get("summary") else 0
+    if focus["pct_open"] > overall:
+        out.append((
+            f"{focus['pct_open']}% of street and infrastructure requests are not closed in this dataset, "
+            f"versus {overall}% overall; some departments close repairs in their own systems (see the note at the bottom).",
+            "UrbanNa's report status would need a feed from the department's work-order system, "
+            "not just the 311 status, or residents would see fixed problems as still open.",
+        ))
+    return out
+
+
 def cube_payload(rows: list[dict]) -> dict:
     """Pack the explore cube compactly: lookup lists plus [type, district, month, requests, open] rows."""
     types = sorted({r["request_type"] for r in rows}, key=lambda t: (t == "Other", t))
@@ -187,7 +222,7 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 <header>
   <p class="eyebrow">Data analytics project &middot; by <a href="https://github.com/darrock712">Darrick Nguyen</a></p>
   <h1>Seattle 311 Insights</h1>
-  <p class="pitch">An end-to-end pipeline that turns a year of raw City of Seattle service requests into tested SQL analysis and an interactive dashboard, rebuilt automatically every week.</p>
+  <p class="pitch">An end-to-end pipeline that turns a year of raw City of Seattle service requests into tested SQL analysis and an interactive dashboard, rebuilt automatically every week, then uses the results to review the design of <a href="#urbanna">UrbanNa</a>, a reporting app I co-built.</p>
   <ul class="chips" aria-label="Tools used"><li>Python</li><li>SQL (SQLite)</li><li>REST API</li><li>pytest</li><li>GitHub Actions</li><li>JavaScript / SVG</li></ul>
   <p class="actions"><a class="btn" href="#explore">Explore the data</a> <a class="btn ghost" href="{REPO}/tree/main/sql/queries">Read the SQL</a> <a class="btn ghost" href="#how">How it works</a> <a class="btn ghost" href="{REPO}">GitHub repo</a></p>
   <p class="lede">Covers requests from <b>{esc(s['first_request'][:10])}</b> to <b>{esc(s['last_request'][:10])}</b>,
@@ -204,6 +239,16 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 <section class="findings">
   <h2>Key findings</h2>
   <ul>{''.join(f'<li>{esc(f)}</li>' for f in findings(results))}</ul>
+</section>
+
+<section id="urbanna" class="urbanna">
+  <h2>Does the data back my app's design? {sql_link('themes')}</h2>
+  <p><a href="https://github.com/darrock712/UrbanNa">UrbanNa</a> is a city-issue reporting app I co-built on a team of six (Flutter, Firebase).
+  It offers two report types, Construction and Hazard, and was designed around potholes, broken streetlights and fallen trees.
+  Seattle's real requests are a way to test that design. A SQL classifier groups the city's ~40 request types into six themes;
+  the highlighted bar is UrbanNa's focus.</p>
+  {bar_chart(results.get('themes', []), 'theme', 'requests', highlight='urbanna_focus')}
+  <div class="review">{''.join(f'<div class="pair"><p class="finding">{esc(f)}</p><p class="rec"><b>Recommendation:</b> {esc(r)}</p></div>' for f, r in urbanna_review(results))}</div>
 </section>
 
 <section id="explore" class="explore">

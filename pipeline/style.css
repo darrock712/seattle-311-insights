@@ -55,3 +55,10 @@ a.sql:hover { color: var(--accent); border-color: var(--accent); }
 .explore .pick.sel rect { fill: #e07a2f; }
 .explore .pick.sel text { font-weight: 700; }
 .explore .tiles { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); }
+svg rect.focus { fill: #e07a2f; }
+.urbanna { border-left: 4px solid #e07a2f; }
+.review { display: grid; gap: 10px; margin-top: 12px; }
+.pair { display: grid; gap: 4px 18px; padding: 12px 14px; background: var(--bg); border-radius: 8px; }
+@media (min-width: 900px) { .pair { grid-template-columns: 1fr 1fr; } }
+.pair p { margin: 0; }
+.rec { color: #6b3a12; }

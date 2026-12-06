@@ -125,6 +125,31 @@ def test_explore_groups_types_beyond_top_12_as_other(tmp_path):
     assert len(types) == 13 and "Other" in types
 
 
+def test_themes_classify_types_and_flag_urbanna_focus(results):
+    themes = {r["theme"]: r for r in results["themes"]}
+    assert {k: v["requests"] for k, v in themes.items()} == {
+        "Graffiti, dumping and litter": 5, "Streets and infrastructure": 3, "Vehicles and parking": 2}
+    assert [r["theme"] for r in results["themes"] if r["urbanna_focus"]] == ["Streets and infrastructure"]
+    assert themes["Streets and infrastructure"]["pct_of_all"] == 30.0
+    assert themes["Streets and infrastructure"]["pct_open"] == 33.3  # 1 of 3 potholes is "New"
+
+
+def test_urbanna_review_is_computed_from_themes(results):
+    pairs = report.urbanna_review(results)
+    first = pairs[0][0]
+    assert "are 30.0% of real requests" in first
+    assert "Graffiti, dumping and litter is the largest theme (50.0%)" in first
+    assert "70.0% of reports fall outside" in first
+    assert any("33.3% of street and infrastructure requests" in f for f, _ in pairs)  # above 30.0% overall
+    assert all(rec for _, rec in pairs)
+    page = report.render(results)
+    assert 'class="focus"' in page and "Recommendation:" in page
+
+
+def test_urbanna_review_empty_without_data():
+    assert report.urbanna_review({"themes": [], "channels": [], "summary": []}) == []
+
+
 def test_cube_payload_packs_rows():
     rows = [{"request_type": "Other", "district": 0, "month": "2026-02", "requests": 3, "still_open": 1},
             {"request_type": "Pothole", "district": 2, "month": "2026-01", "requests": 5, "still_open": 2}]
