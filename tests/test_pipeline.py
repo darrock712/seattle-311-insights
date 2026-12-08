@@ -1,3 +1,4 @@
+import csv
 import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -197,6 +198,21 @@ def test_write_site(db, tmp_path):
     assert (tmp_path / "site" / "og.png").stat().st_size > 1000
     assert 'og:image" content="https://darrock712.github.io/seattle-311-insights/og.png"' in page.read_text()
     assert (tmp_path / "site" / "data.json").read_text().startswith("{")
+    assert (tmp_path / "site" / report.EXPORT_CSV).exists() and f'href="{report.EXPORT_CSV}"' in page.read_text()
+
+
+def test_export_csv_is_pivot_ready_and_matches_totals(db, tmp_path, results):
+    out = tmp_path / "export.csv"
+    rows = report.write_export(db, out)
+    with out.open(encoding="utf-8-sig", newline="") as f:
+        data = list(csv.DictReader(f))
+    assert len(data) == rows > 0
+    assert list(data[0]) == ["month", "theme", "request_type", "district", "channel", "status_group", "requests"]
+    assert sum(int(r["requests"]) for r in data) == results["summary"][0]["total_requests"]
+    themes = {t["theme"]: t["requests"] for t in results["themes"]}
+    for theme, n in themes.items():  # the export and the themes chart use the same view
+        assert sum(int(r["requests"]) for r in data if r["theme"] == theme) == n
+    assert all(r["district"] for r in data)  # unknown district is a label, not a blank
 
 
 def test_render_handles_empty_database(tmp_path):

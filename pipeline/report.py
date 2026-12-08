@@ -1,6 +1,7 @@
 """Run the SQL files against the database and write a static HTML report."""
 from __future__ import annotations
 
+import csv
 import hashlib
 import html
 import json
@@ -10,6 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 QUERIES = ROOT / "sql" / "queries"
+EXPORTS = ROOT / "sql" / "exports"
+EXPORT_CSV = "downloads/seattle311_monthly.csv"
 SITE_URL = "https://darrock712.github.io/seattle-311-insights/"
 REPO = "https://github.com/darrock712/seattle-311-insights"
 
@@ -31,6 +34,10 @@ def run_queries(db_path: Path) -> dict[str, list[dict]]:
         }
     finally:
         con.close()
+
+
+def sql_link_export() -> str:
+    return f'<a class="sql" href="{REPO}/blob/main/sql/exports/powerbi_monthly.sql">SQL</a>'
 
 
 def esc(value: object) -> str:
@@ -352,6 +359,7 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
     <li><b>Clean and load</b> &mdash; each row is validated (ids, timestamps, ZIP codes, council districts), {q['rows_skipped'] or 0:,} bad or duplicate rows are dropped, and the rest load into an indexed SQLite table with a view that groups the city's ten statuses into open / closed / transferred.</li>
     <li><b>Analyze in SQL</b> &mdash; {len(results)} query files (CTEs, window functions, conditional aggregation) produce every number on this page. Each chart links to its query.</li>
     <li><b>Test</b> &mdash; pytest checks the cleaning rules and every query against a small fixture with known answers (bad rows, duplicates, ties, empty data). The tests caught a ZIP-code validation bug before release.</li>
+    <li><b>Export</b> &mdash; a flat, pivot-ready table (month &times; theme &times; request type &times; district &times; channel &times; status) is written as <a href="{EXPORT_CSV}" download>CSV for Excel or Power BI</a> {sql_link_export()}, so the same numbers can be explored in a PivotTable or a Power BI report.</li>
     <li><b>Publish</b> &mdash; GitHub Actions runs the tests, re-downloads the data and redeploys this page to GitHub Pages every Monday, so the dashboard never goes stale.</li>
   </ol>
 </section>
@@ -375,6 +383,23 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
 """
 
 
+def write_export(db_path: Path, out: Path) -> int:
+    """Write the pivot-ready monthly table (sql/exports/powerbi_monthly.sql) as CSV. Returns data rows."""
+    con = sqlite3.connect(db_path)
+    try:
+        cur = con.execute((EXPORTS / "powerbi_monthly.sql").read_text(encoding="utf-8"))
+        rows = cur.fetchall()
+        header = [d[0] for d in cur.description]
+    finally:
+        con.close()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", newline="", encoding="utf-8-sig") as f:  # BOM so Excel opens it as UTF-8
+        writer = csv.writer(f)
+        writer.writerow(header)
+        writer.writerows(rows)
+    return len(rows)
+
+
 def write_site(db_path: Path, site_dir: Path) -> Path:
     results = run_queries(db_path)
     site_dir.mkdir(parents=True, exist_ok=True)
@@ -383,4 +408,5 @@ def write_site(db_path: Path, site_dir: Path) -> Path:
     for name in ("style.css", "explore.js"):
         (site_dir / name).write_text((ROOT / "pipeline" / name).read_text(encoding="utf-8"), encoding="utf-8")
     (site_dir / "og.png").write_bytes((ROOT / "pipeline" / "og.png").read_bytes())
+    write_export(db_path, site_dir / EXPORT_CSV)
     return site_dir / "index.html"

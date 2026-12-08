@@ -23,6 +23,7 @@ What do Seattle residents report to the city through 311 (its non-emergency serv
 - A weekday-by-hour heat map of when requests arrive
 - How people report: the Find It, Fix It app, web, phone, email
 - A data-quality section: rows skipped while loading and missing fields
+- **Excel / Power BI export:** a pivot-ready CSV (month × theme × request type × district × channel × status, ~10k rows) built by [`powerbi_monthly.sql`](sql/exports/powerbi_monthly.sql) and linked from the dashboard
 - Every chart links to the SQL file behind it
 
 ## How it works

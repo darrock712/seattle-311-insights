@@ -31,3 +31,28 @@ CREATE TABLE IF NOT EXISTS load_stats (
     loaded  INTEGER NOT NULL,
     skipped INTEGER NOT NULL
 );
+
+-- requests_v plus a theme: the city's ~40 request types grouped into six themes.
+-- Used by sql/queries/themes.sql and the Power BI / Excel export.
+CREATE VIEW IF NOT EXISTS requests_themed AS
+SELECT
+    v.*,
+    CASE
+        WHEN request_type IN ('Pothole', 'Streetlight Maintenance', 'Street Sign Maintenance',
+                              'Traffic Signal Maintenance', 'Damaged Sidewalk', 'Clogged Storm Drain',
+                              'Bicycle Facility Maintenance', 'Snow and Ice', 'Overgrown Vegetation')
+            THEN 'Streets and infrastructure'
+        WHEN request_type = 'Unauthorized Encampment'
+            THEN 'Encampments'
+        WHEN request_type LIKE 'Abandoned Vehicle%' OR request_type LIKE 'Scooter%'
+          OR request_type LIKE 'Towing%' OR request_type LIKE 'Taxi%' OR request_type LIKE 'Public Garage%'
+            THEN 'Vehicles and parking'
+        WHEN request_type IN ('Graffiti', 'Illegal Dumping / Needles', 'Public Litter and Recycling Cans',
+                              'Pollution Report Form')
+            THEN 'Graffiti, dumping and litter'
+        WHEN request_type LIKE 'Parks%' OR request_type LIKE '%Animal%' OR request_type LIKE '%Pet'
+          OR request_type LIKE 'Nuisance Dogs%'
+            THEN 'Parks and animals'
+        ELSE 'Inquiries and other'
+    END AS theme
+FROM requests_v AS v;
