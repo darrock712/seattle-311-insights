@@ -135,6 +135,12 @@ def findings(results: dict[str, list[dict]]) -> list[str]:
         out.append(f"The busiest month was {month_name(hi['month'])} ({hi['requests']:,} requests), "
                    f"{100 * (hi['requests'] - lo['requests']) / max(lo['requests'], 1):.0f}% more than "
                    f"the quietest, {month_name(lo['month'])} ({lo['requests']:,}).")
+    trends = results.get("trends", [])
+    if trends and trends[0]["change"] > 0 and trends[-1]["change"] < 0:
+        up, down = trends[0], trends[-1]
+        out.append(f"In {month_name(up['month'])}, {up['request_type']} rose the most "
+                   f"(+{up['change']:,} on the month before) and {down['request_type']} fell the most "
+                   f"({down['change']:,}).")
     app = next((c for c in results["channels"] if c["channel"].startswith("Find It")), None)
     if app:
         out.append(f"{app['pct_of_all']}% of requests came in through the Find It, Fix It app, "

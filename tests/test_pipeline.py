@@ -164,11 +164,20 @@ def test_script_json_cannot_close_the_script_tag():
     assert "</script>" not in report.script_json({"t": "</script><b>"})
 
 
+def test_trends_compare_latest_complete_month_with_the_one_before(results):
+    rows = {r["request_type"]: r for r in results["trends"]}
+    assert {r["month"] for r in rows.values()} == {"2026-02"}  # March is still in progress
+    assert (rows["Pothole"]["requests"], rows["Pothole"]["prev_requests"], rows["Pothole"]["pct_change"]) == (2, 0, None)
+    assert rows["Graffiti"]["change"] == -3 and rows["Graffiti"]["pct_change"] == -100.0
+    assert results["trends"][0]["request_type"] == "Pothole" and results["trends"][-1]["request_type"] == "Graffiti"
+
+
 def test_findings_are_computed_from_results(results):
     text = " ".join(report.findings(results))
     assert "Graffiti alone was 40.0%" in text
     assert "District 3 filed the most requests" in text
     assert "60.0% of requests came in through the Find It, Fix It app" in text
+    assert "In February 2026, Pothole rose the most (+2 on the month before) and Graffiti fell the most (-3)" in text
     assert "busiest month" not in text  # Jan and Feb tie at 4, so no busiest/quietest claim
     results["monthly"][1]["requests"] = 6
     text = " ".join(report.findings(results))
