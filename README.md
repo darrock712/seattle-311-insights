@@ -11,7 +11,7 @@ What do Seattle residents report to the city through 311 (its non-emergency serv
 
 <img src="docs/report.jpg" alt="The dashboard: sidebar, snapshot ring, at-a-glance numbers and request themes" width="700">
 
-**Skills shown:** SQL (CTEs, window functions, views, conditional aggregation) · Python data cleaning and validation · REST API extraction with paging · automated testing · CI/CD and scheduled refresh · data storytelling and data-quality reporting.
+**Skills shown:** SQL (CTEs, window functions with moving frames, views, conditional aggregation) · anomaly detection · data quality checks · Python data cleaning and validation · REST API extraction with paging · automated testing · CI/CD and scheduled refresh · data storytelling and data-quality reporting.
 
 ## What it shows
 
@@ -21,6 +21,7 @@ What do Seattle residents report to the city through 311 (its non-emergency serv
 - The 10 most reported problems, their share of all requests and how many are still open
 - Requests per City Council district, with each district's most common problem
 - A weekday-by-hour heat map of when requests arrive
+- **Unusual last week:** spikes by request type and district, found by comparing the last full week with the 12 before it ([`anomalies.sql`](sql/queries/anomalies.sql))
 - How people report: the Find It, Fix It app, web, phone, email
 - A data-quality section: rows skipped while loading and missing fields
 - **Excel / Power BI export:** a pivot-ready CSV (month × theme × request type × district × channel × status, ~10k rows) built by [`powerbi_monthly.sql`](sql/exports/powerbi_monthly.sql) and linked from the dashboard
@@ -35,14 +36,17 @@ data.seattle.gov (Socrata API, CSV pages of 50k rows)
 data/requests.csv ──► pipeline/load.py ──► data/seattle311.db (SQLite)
                       clean + validate      sql/schema.sql: table, indexes, status view
                                                   │
+                                                  ▼  pipeline/checks.py: stop here if the data looks wrong
+                                                  │
                                                   ▼  sql/queries/*.sql
                                             pipeline/report.py ──► site/index.html + data.json
 ```
 
 - **SQL does the analysis.** Every number on the page comes from a file in [`sql/queries/`](sql/queries): aggregates, a CTE with a `ROW_NUMBER()` window function for each district's top problem, a view that folds the city's ten status values into open / transferred / closed.
 - **Cleaning is explicit and tested.** Rows without an id, type or valid timestamp are skipped and counted; duplicate ids across API pages are dropped; ZIP+4 is cut to 5 digits; council districts outside 1 to 7 become unknown.
+- **Bad data doesn't get published.** [`checks.py`](pipeline/checks.py) stops the build when the download is cut short or stale, too many rows are skipped or incomplete, or the city adds a status the SQL would miscount as closed. The last good page stays online.
 - **No dependencies at runtime.** Python standard library only (`urllib`, `csv`, `sqlite3`, `html`). Charts are inline SVG, and every value is HTML-escaped. The explorer is a small vanilla-JS file (`pipeline/explore.js`) that reads a pre-aggregated cube (type × district × month) from [`explore.sql`](sql/queries/explore.sql), so the page stays fast without shipping 325,000 rows.
-- **26 pytest tests** run against a small fixture CSV with known answers, including bad rows, duplicates, ties and an empty database. The download step is tested with a fake API.
+- **44 pytest tests** run against a small fixture CSV with known answers, including bad rows, duplicates, ties and an empty database. The download step is tested with a fake API.
 
 ## Run it yourself
 
@@ -60,7 +64,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-Options: `python -m pipeline --days 90` for a smaller window, `--skip-fetch` to rebuild from the CSV you already have. A free Socrata app token in `SOCRATA_APP_TOKEN` (see `.env.example`) raises the API rate limit but isn't required.
+Options: `python -m pipeline --days 90` for a smaller window, `--skip-fetch` to rebuild from the CSV you already have, `--skip-checks` to build even if the data checks fail. A free Socrata app token in `SOCRATA_APP_TOKEN` (see `.env.example`) raises the API rate limit but isn't required.
 
 ## A note on the data
 
