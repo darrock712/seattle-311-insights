@@ -156,6 +156,20 @@ def findings(results: dict[str, list[dict]]) -> list[str]:
     return out
 
 
+def unusual(rows: list[dict]) -> str:
+    """Last week's spikes as a table, or a line saying there were none."""
+    rule = ("A spike is a request type with at least 20 requests in a district, "
+            "3 or more standard deviations above its average for the 12 weeks before.")
+    if not rows:
+        return f'<p>No spikes in the last full week.</p><p class="note">{rule}</p>'
+    shown = [dict(r, district=f"District {r['district']}", times="new" if r["times_usual"] is None else f"{r['times_usual']}x") for r in rows[:10]]
+    week = datetime.strptime(rows[0]["week"], "%Y-%m-%d")
+    return (f"<p>Week of {week:%B} {week.day}, {week.year}:</p>"
+            + table(shown, [("request_type", "Type"), ("district", "Where"), ("requests", "Requests"),
+                            ("usual", "Usual week"), ("times", "Compared with usual")])
+            + f'<p class="note">{rule}</p>')
+
+
 def urbanna_review(results: dict[str, list[dict]]) -> list[tuple[str, str]]:
     """(finding, recommendation) pairs comparing UrbanNa's design with the real request mix."""
     themes = results.get("themes", [])
@@ -254,6 +268,7 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
   <a href="#types"><span class="ni">&#9636;</span>Request types</a>
   <a href="#districts"><span class="ni">&#9635;</span>Districts</a>
   <a href="#when"><span class="ni">&#9719;</span>When</a>
+  <a href="#unusual"><span class="ni">&#9888;</span>Unusual</a>
   <a href="#how"><span class="ni">&#9881;</span>How it works</a>
   <a href="#quality"><span class="ni">&#10003;</span>Data quality</a>
   <p class="side-foot">Built by <a href="https://github.com/darrock712">Darrick Nguyen</a><br><a href="{REPO}">Source on GitHub</a></p>
@@ -353,6 +368,11 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
   {heatmap(results['weekday_hour'])}
 </section>
 
+<section id="unusual">
+  <h2>Unusual last week {sql_link('anomalies')}</h2>
+  {unusual(results.get('anomalies', []))}
+</section>
+
 <section id="channels">
   <h2>How people report {sql_link('channels')}</h2>
   {table(results['channels'], [('channel', 'Channel'), ('requests', 'Requests'), ('pct_of_all', '% of all')])}
@@ -363,6 +383,7 @@ def render(results: dict[str, list[dict]], generated: datetime | None = None) ->
   <ol class="steps">
     <li><b>Extract</b> &mdash; Python pages through the city's Socrata REST API and downloads {(q['rows_loaded'] or 0) + (q['rows_skipped'] or 0):,} raw rows (one year of requests).</li>
     <li><b>Clean and load</b> &mdash; each row is validated (ids, timestamps, ZIP codes, council districts), {q['rows_skipped'] or 0:,} bad or duplicate rows are dropped, and the rest load into an indexed SQLite table with a view that groups the city's ten statuses into open / closed / transferred.</li>
+    <li><b>Check</b> &mdash; before anything is published, the build confirms the download is complete and recent, that few fields are missing, and that the city hasn't added a status the SQL doesn't know. If a check fails, the last good page stays up.</li>
     <li><b>Analyze in SQL</b> &mdash; {len(results)} query files (CTEs, window functions, conditional aggregation) produce every number on this page. Each chart links to its query.</li>
     <li><b>Test</b> &mdash; pytest checks the cleaning rules and every query against a small fixture with known answers (bad rows, duplicates, ties, empty data). The tests caught a ZIP-code validation bug before release.</li>
     <li><b>Export</b> &mdash; a flat, pivot-ready table (month &times; theme &times; request type &times; district &times; channel &times; status) is written as <a href="{EXPORT_CSV}" download>CSV for Excel or Power BI</a> {sql_link_export()}, so the same numbers can be explored in a PivotTable or a Power BI report.</li>
